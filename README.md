@@ -42,25 +42,58 @@ python -m pytest -q
 
 ## Instalace na Raspberry Pi
 
-1. Nahrajte Raspberry Pi OS (64-bit, Bookworm), zapněte SSH a připojte
-   Pi k síti přes vestavěnou Wi-Fi.
-2. Připojte ALFA adaptér a GPS (viz [docs/HARDWARE.md](docs/HARDWARE.md)).
-3. Zkopírujte projekt do Pi a spusťte:
+![Dashboard](docs/img/dashboard.png)
+
+### 1. Připravte SD kartu (5 minut)
+
+V [Raspberry Pi Imageru](https://www.raspberrypi.com/software/) zvolte
+**Raspberry Pi OS (64-bit)** a v *Upravit nastavení* vyplňte:
+
+- název počítače, např. `raspberrypi` (dashboard pak najdete na `raspberrypi.local`),
+- uživatele a heslo,
+- vaši Wi-Fi síť,
+- na kartě *Služby* **Povolit SSH**.
+
+Kartu vložte do Pi, připojte ALFA adaptér a GPS
+(viz [docs/HARDWARE.md](docs/HARDWARE.md)) a Pi zapněte.
+
+### 2. Nainstalujte — vyberte jednu z možností
+
+**A) Dvojklikem z počítače.** Stáhněte projekt (*Code → Download ZIP*),
+rozbalte ho a ve složce `instalace/` spusťte:
+
+| Systém | Soubor |
+|---|---|
+| Windows | `Windows - nainstalovat na Raspberry.bat` |
+| macOS / Linux | `Mac a Linux - nainstalovat na Raspberry.command` |
+
+Instalátor se zeptá na adresu Pi a uživatele, připojí se přes SSH
+(zadáte heslo k Pi), vše nainstaluje a na konci otevře dashboard.
+
+**B) Jedním příkazem přímo na Pi** (přes SSH nebo terminál na Pi):
 
 ```bash
-sudo ./install.sh
+curl -fsSL https://raw.githubusercontent.com/milanjager/chasing-tail/main/get.sh | sudo bash
 ```
 
-Skript nainstaluje závislosti, nastaví gpsd, vygeneruje heslo k dashboardu
-a spustí dvě služby: `chasing-tail` (skener) a `chasing-tail-web` (dashboard).
+**C) Ručně** ze stažené složky projektu: `sudo ./install.sh`
 
-4. Otevřete `http://<ip-pi>:5000`, přihlaste se jako `admin` s heslem z instalace.
-5. **Odrušte okolí.** Nechte Pi pár minut běžet doma v klidu a v dashboardu
+Instalace trvá 5–15 minut. Najde USB Wi-Fi adaptér s monitor mode
+(bez něj zatím běží jen Bluetooth + GPS), nastaví GPS, vygeneruje heslo
+k dashboardu a spustí dvě služby: `chasing-tail` (skener)
+a `chasing-tail-web` (dashboard). Stejný příkaz slouží i k **aktualizaci**,
+heslo a nasbíraná data zůstanou. Odinstalace: `sudo /opt/chasing-tail/uninstall.sh`.
+
+### 3. Používání
+
+1. Otevřete `http://raspberrypi.local:5000` (nebo IP adresu, kterou instalace vypíše)
+   a přihlaste se jako `admin` s heslem z instalace.
+2. **Odrušte okolí.** Nechte Pi pár minut běžet doma v klidu a v dashboardu
    klikněte na *Ignorovat vše současné*. Váš telefon a hodinky, router,
    televize i zařízení sousedů se tím přestanou vyhodnocovat, podobně jako
    při hledání štěnic. Jednotlivá zařízení můžete ignorovat i tlačítkem
    *Ignorovat* u osoby a vrátit je v *Seznamu ignorovaných*.
-6. Volitelně doplňte do `/opt/chasing-tail/config.local.yaml` hodnotu
+3. Volitelně doplňte do `/opt/chasing-tail/config.local.yaml` hodnotu
    `alerts.ntfy_topic` pro upozornění na telefon (aplikace ntfy, odběr stejného tématu).
 
 ## Struktura
@@ -71,7 +104,7 @@ a spustí dvě služby: `chasing-tail` (skener) a `chasing-tail-web` (dashboard)
 | `web/` | Flask dashboard (osoby, mapa, upozornění) |
 | `demo/` | generátor simulovaných dat a ukázky |
 | `tests/` | testy (pytest) |
-| `systemd/`, `scripts/`, `install.sh` | nasazení na Pi |
+| `install.sh`, `get.sh`, `uninstall.sh`, `instalace/`, `systemd/`, `scripts/` | instalace a nasazení na Pi |
 | `docs/` | [hardware](docs/HARDWARE.md), [algoritmus](docs/ALGORITMUS.md), [právní poznámky](docs/PRAVNI.md), [projektová dokumentace (Word)](docs/Projektova_dokumentace.docx), [prezentace (PowerPoint)](docs/Prezentace.pptx) |
 
 ## Užitečné příkazy na Pi

@@ -253,11 +253,23 @@ class Database:
             return None
         return row[0]
 
+    def get_last_locations(self) -> dict:
+        """Returns mac → (lat, lon) dict with the most recent GPS fix per device."""
+        rows = self._conn().execute(
+            "SELECT mac, lat, lon FROM ("
+            "  SELECT mac, lat, lon,"
+            "    ROW_NUMBER() OVER (PARTITION BY mac ORDER BY ts DESC) rn"
+            "  FROM sightings WHERE lat IS NOT NULL"
+            ") WHERE rn=1"
+        ).fetchall()
+        return {r["mac"]: (r["lat"], r["lon"]) for r in rows}
+
     def get_recent_locations(self, since: float) -> list[sqlite3.Row]:
+        """Jedna průměrná poloha za minutu (sightings jsou desítky za minutu)."""
         return self._conn().execute(
-            "SELECT lat, lon, ts FROM sightings "
+            "SELECT AVG(lat) lat, AVG(lon) lon, MIN(ts) ts FROM sightings "
             "WHERE ts>=? AND lat IS NOT NULL AND lon IS NOT NULL "
-            "ORDER BY ts DESC LIMIT 500",
+            "GROUP BY CAST(ts / 60 AS INTEGER) ORDER BY ts DESC LIMIT 2000",
             (since,)
         ).fetchall()
 
