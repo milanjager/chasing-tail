@@ -66,9 +66,17 @@ def rand_mac(rng):
     return ":".join(f"{b:02X}" for b in [first & 0xFE] + [rng.randrange(256) for _ in range(5)])
 
 
+WALK_MINUTES = 6  # posledních N minut každé zastávky = chůze na další
+
+
 def position(minute, rng):
     idx = min(int(minute // PER_STOP), len(ROUTE) - 1)
     lat, lon = ROUTE[idx]
+    into = minute - idx * PER_STOP
+    if idx < len(ROUTE) - 1 and into > PER_STOP - WALK_MINUTES:
+        f = (into - (PER_STOP - WALK_MINUTES)) / WALK_MINUTES
+        nlat, nlon = ROUTE[idx + 1]
+        lat, lon = lat + (nlat - lat) * f, lon + (nlon - lon) * f
     return idx, lat + rng.uniform(-0.0002, 0.0002), lon + rng.uniform(-0.0002, 0.0002)
 
 
@@ -76,6 +84,8 @@ def main():
     rng = random.Random(99)
     own = random.Random(1099)
 
+    for suffix in ("", "-wal", "-shm"):
+        Path(DB_PATH + suffix).unlink(missing_ok=True)
     db = Database(DB_PATH)
     now = time.time()
     walk_start = now - MINUTES * 60
