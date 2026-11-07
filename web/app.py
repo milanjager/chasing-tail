@@ -91,11 +91,19 @@ def create_app(db: Database, cfg: dict) -> Flask:
                 persons.append({"cluster_id": None, "devices": [d]})
         for cid, devs in groups.items():
             persons.append({"cluster_id": cid, "devices": devs})
+        gps_map = db.get_last_locations()
         for p in persons:
             p["score"] = max(d["score"] for d in p["devices"])
             p["last_seen"] = max(d["last_seen"] for d in p["devices"])
+            p["first_seen_all"] = min(d["first_seen"] for d in p["devices"])
+            p["follow_minutes"] = round((p["last_seen"] - p["first_seen_all"]) / 60, 1)
             p["sightings"] = sum(d["sightings"] for d in p["devices"])
             p["suspicious"] = p["score"] >= threshold
+            p["last_lat"] = p["last_lon"] = None
+            for d in p["devices"]:
+                if d["mac"] in gps_map:
+                    p["last_lat"], p["last_lon"] = gps_map[d["mac"]]
+                    break
         persons.sort(key=lambda p: (p["score"], p["last_seen"]), reverse=True)
         return persons
 
@@ -167,6 +175,39 @@ def create_app(db: Database, cfg: dict) -> Flask:
     @app.get("/api/alerts")
     def alerts():
         return jsonify([dict(r) for r in db.get_alerts(100)])
+
+    @app.get("/api/entity/<path:key>/sightings")
+    def entity_sightings(key):
+        since = time.time() - 24 * 3600
+        ps = _persons()
+        for p in ps:
+            k = f"c{p['cluster_id']}" if p["cluster_id"] else p["devices"][0]["mac"]
+            if k == key:
+                rows = []
+                for d in p["devices"]:
+                    rows += list(db.get_sightings_since(since, mac=d["mac"]))
+                rows.sort(key=lambda r: r["ts"])
+                return jsonify([
+                    {"ts": r["ts"], "lat": r["lat"], "lon": r["lon"],
+                     "rssi": r["rssi"], "source": r["source"], "mac": r["mac"]}
+                    for r in rows
+                ])
+        return jsonify([])
+
+    @app.get("/api/report")
+    def report():
+        ps = _persons()
+        return jsonify({
+            "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "version": "1.0",
+            "stats": {
+                "total_persons": len(ps),
+                "suspicious": sum(1 for p in ps if p["suspicious"]),
+                "clusters": sum(1 for p in ps if p["cluster_id"]),
+            },
+            "persons": ps,
+            "alerts": [dict(r) for r in db.get_alerts(1000)],
+        })
 
     @app.get("/api/wigle/<mac>")
     def wigle_lookup(mac):
